@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__windows-mcp__Shell",
+      "mcp__windows-mcp__Click",
+      "mcp__windows-mcp__Snapshot"
+    ]
+  }
+}

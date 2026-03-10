@@ -1,0 +1,17 @@
+{
+  "sheet": "sheet.png",
+  "cols": 8,
+  "rows": 3,
+  "cell_w": 172,
+  "cell_h": 256,
+  "scale": 0.44,
+  "bg_tolerance": 28,
+  "animations": {
+    "idle":    {"frames": [[0,1]],                   "fps": 1,  "loop": true},
+    "walk":    {"frames": [[0,0],[2,0]],               "fps": 7,  "loop": true},
+    "back":    {"frames": [[1,1]],                   "fps": 1,  "loop": true},
+    "work":    {"frames": [[0,5]],                   "fps": 1,  "loop": true},
+    "wait":    {"frames": [[2,1]],                   "fps": 1,  "loop": true},
+    "blocked": {"frames": [[0,1]],                   "fps": 2,  "loop": true}
+  }
+}
