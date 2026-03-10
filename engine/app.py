@@ -3,6 +3,7 @@ PixelAgents メインアプリ。
 3部屋システム：仕事部屋・会議室・休憩室。
 セッション状態に応じてキャラクターが部屋を移動する。
 """
+import base64
 import json
 import os
 import subprocess
@@ -238,20 +239,36 @@ class App:
                 self._notified_blocked.discard(u.session_id)
 
     def _send_notification(self, title: str, message: str):
-        safe_t = title.replace('"', "'")
-        safe_m = message.replace('"', "'")
-        script = (
-            "Add-Type -AssemblyName System.Windows.Forms;"
-            "$n = New-Object System.Windows.Forms.NotifyIcon;"
-            "$n.Icon = [System.Drawing.SystemIcons]::Warning;"
-            f'$n.BalloonTipTitle = "{safe_t}";'
-            f'$n.BalloonTipText = "{safe_m}";'
-            "$n.Visible = $True;$n.ShowBalloonTip(5000);"
-            "Start-Sleep -Milliseconds 5500;$n.Dispose()"
-        )
+        script = "\n".join([
+            "Add-Type -AssemblyName System.Windows.Forms",
+            "Add-Type -AssemblyName System.Drawing",
+            "$title = [Environment]::GetEnvironmentVariable('PIXELAGENTS_NOTIFY_TITLE', 'Process')",
+            "$message = [Environment]::GetEnvironmentVariable('PIXELAGENTS_NOTIFY_MESSAGE', 'Process')",
+            "$n = New-Object System.Windows.Forms.NotifyIcon",
+            "$n.Icon = [System.Drawing.SystemIcons]::Warning",
+            "$n.BalloonTipTitle = $title",
+            "$n.BalloonTipText = $message",
+            "$n.Visible = $True",
+            "$n.ShowBalloonTip(5000)",
+            "Start-Sleep -Milliseconds 5500",
+            "$n.Dispose()",
+        ])
+        encoded_script = base64.b64encode(script.encode("utf-16le")).decode("ascii")
+        env = os.environ.copy()
+        env["PIXELAGENTS_NOTIFY_TITLE"] = title.replace("\0", " ")[:128]
+        env["PIXELAGENTS_NOTIFY_MESSAGE"] = message.replace("\0", " ")[:512]
         try:
             subprocess.Popen(
-                ["powershell", "-WindowStyle", "Hidden", "-Command", script],
+                [
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-EncodedCommand",
+                    encoded_script,
+                ],
+                env=env,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
         except Exception:

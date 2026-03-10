@@ -11,7 +11,7 @@ import glob
 import queue
 import threading
 from pathlib import Path
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 
 # ── state constants ────────────────────────────────────────────────────────────
@@ -60,6 +60,7 @@ class StateWatcher:
         self.projects_dir = os.path.expanduser(projects_dir)
         self.updates: queue.Queue[StateUpdate] = queue.Queue()
         self._sessions: dict[str, SessionInfo] = {}
+        self._sessions_lock = threading.RLock()
         self._running = False
         self._thread: threading.Thread | None = None
 
@@ -84,7 +85,9 @@ class StateWatcher:
 
     @property
     def active_sessions(self) -> list[SessionInfo]:
-        return sorted(self._sessions.values(), key=lambda s: s.last_mod, reverse=True)
+        with self._sessions_lock:
+            snapshot = [replace(sess) for sess in self._sessions.values()]
+        return sorted(snapshot, key=lambda s: s.last_mod, reverse=True)
 
     # ── internal loop ──────────────────────────────────────────────────────
 
@@ -111,42 +114,78 @@ class StateWatcher:
             except OSError:
                 pass
 
-        # Remove stale sessions
-        for p in list(self._sessions.keys()):
-            if p not in live:
-                self._push(self._sessions[p], S.IDLE, "", "")
-                del self._sessions[p]
+        stale_updates: list[StateUpdate] = []
+        with self._sessions_lock:
+            for p in list(self._sessions.keys()):
+                if p not in live:
+                    sess = self._sessions.pop(p)
+                    self._set_session_state(sess, S.IDLE, "", "")
+                    stale_updates.append(self._make_update(sess, S.IDLE, "", ""))
+
+        for update in stale_updates:
+            self.updates.put(update)
 
         # Process live files (most-recent first, limit 16)
         for p, mt in sorted(live.items(), key=lambda x: x[1], reverse=True)[:16]:
-            if p not in self._sessions:
-                self._sessions[p] = SessionInfo(path=p)
-            sess = self._sessions[p]
-            sess.last_seen = now
+            with self._sessions_lock:
+                if p not in self._sessions:
+                    self._sessions[p] = SessionInfo(path=p)
+                sess = self._sessions[p]
+                sess.last_seen = now
+                last_mod = sess.last_mod
+                is_working = sess.state == S.WORK
 
-            if mt == sess.last_mod:
-                # No change – but force-idle if stuck working too long
-                if sess.state == S.WORK and now - mt > self.IDLE_AFTER:
-                    self._push(sess, S.IDLE, "", "")
+            if mt == last_mod:
+                # No change ? but force-idle if stuck working too long
+                if is_working and now - mt > self.IDLE_AFTER:
+                    update = None
+                    with self._sessions_lock:
+                        sess = self._sessions.get(p)
+                        if sess is not None:
+                            self._set_session_state(sess, S.IDLE, "", "")
+                            update = self._make_update(sess, S.IDLE, "", "")
+                    if update is not None:
+                        self.updates.put(update)
                 continue
 
-            sess.last_mod = mt
             new_state, tool, last_msg = self._detect(p, mt, now)
-            if new_state != sess.state or tool != sess.tool_name:
-                self._push(sess, new_state, tool, last_msg)
+            update = None
+            with self._sessions_lock:
+                sess = self._sessions.get(p)
+                if sess is None:
+                    continue
+                sess.last_seen = now
+                sess.last_mod = mt
+                if new_state != sess.state or tool != sess.tool_name:
+                    self._set_session_state(sess, new_state, tool, last_msg)
+                    update = self._make_update(sess, new_state, tool, last_msg)
+                elif last_msg:
+                    sess.last_message = last_msg
+            if update is not None:
+                self.updates.put(update)
 
     def _push(self, sess: SessionInfo, state: str, tool: str, last_message: str = ""):
-        sess.state        = state
-        sess.tool_name    = tool
+        with self._sessions_lock:
+            self._set_session_state(sess, state, tool, last_message)
+            update = self._make_update(sess, state, tool, last_message)
+        self.updates.put(update)
+
+    @staticmethod
+    def _set_session_state(sess: SessionInfo, state: str, tool: str, last_message: str = ""):
+        sess.state = state
+        sess.tool_name = tool
         if last_message:
             sess.last_message = last_message
-        self.updates.put(StateUpdate(
+
+    @staticmethod
+    def _make_update(sess: SessionInfo, state: str, tool: str, last_message: str = "") -> StateUpdate:
+        return StateUpdate(
             session_id=sess.session_id,
             path=sess.path,
             state=state,
             tool_name=tool,
             last_message=last_message,
-        ))
+        )
 
     # ── state detection ────────────────────────────────────────────────────
 
