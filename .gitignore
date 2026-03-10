@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# テスト用セル画像（自動生成）
+assets/sprites/*/cells_test/
+
+# ログ
+error.log
+
+# Excel一時ファイル
+~$*.xlsx
+
+# OS
+.DS_Store
+Thumbs.db

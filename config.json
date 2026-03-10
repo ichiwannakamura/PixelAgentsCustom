@@ -1,0 +1,33 @@
+{
+  "window_width":  960,
+  "window_height": 550,
+  "fps": 15,
+  "title": "PixelAgents",
+
+  "info_panel": {
+    "enabled": true,
+    "width":   320
+  },
+
+  "characters": [
+    {"id": "agent_1", "name": "Yuki", "sprite_dir": "assets/sprites/char_blue",  "start_x": 120, "start_y": 478},
+    {"id": "agent_2", "name": "Hana", "sprite_dir": "assets/sprites/char_pink2", "start_x": 248, "start_y": 488},
+    {"id": "agent_3", "name": "Ren",  "sprite_dir": "assets/sprites/char_male",  "start_x": 376, "start_y": 478},
+    {"id": "agent_4", "name": "Miku", "sprite_dir": "assets/sprites/char_blue",  "start_x": 504, "start_y": 488},
+    {"id": "agent_5", "name": "Riko", "sprite_dir": "assets/sprites/char_pink2", "start_x": 120, "start_y": 508},
+    {"id": "agent_6", "name": "Nana", "sprite_dir": "assets/sprites/char_male",  "start_x": 248, "start_y": 508},
+    {"id": "agent_7", "name": "Kana", "sprite_dir": "assets/sprites/char_blue",  "start_x": 376, "start_y": 508},
+    {"id": "agent_8", "name": "Yuri", "sprite_dir": "assets/sprites/char_pink2", "start_x": 504, "start_y": 508}
+  ],
+
+  "desks": [
+    {"x": 120, "y": 295, "name": "Desk 1"},
+    {"x": 248, "y": 295, "name": "Desk 2"},
+    {"x": 376, "y": 295, "name": "Desk 3"},
+    {"x": 504, "y": 295, "name": "Desk 4"},
+    {"x": 120, "y": 388, "name": "Desk 5"},
+    {"x": 248, "y": 388, "name": "Desk 6"},
+    {"x": 376, "y": 388, "name": "Desk 7"},
+    {"x": 504, "y": 388, "name": "Desk 8"}
+  ]
+}
